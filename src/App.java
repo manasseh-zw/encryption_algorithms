@@ -221,13 +221,11 @@ public class App {
     // ─── Helpers ──────────────────────────────────────────────────────────────
 
     static void header(String title) {
-        System.out.println("\n\u001B[1m\u001B[36m══════════════════════════════════════\u001B[0m");
-        System.out.println("\u001B[1m  " + title + "\u001B[0m");
-        System.out.println("\u001B[1m\u001B[36m══════════════════════════════════════\u001B[0m");
+        System.out.println("\n--- " + title + " ---");
     }
 
     static void show(String label, String value) {
-        System.out.println("  \u001B[36m" + label + ":\u001B[0m " + value);
+        System.out.println("  " + label + ": " + value);
     }
 
     // ─── Main ─────────────────────────────────────────────────────────────────
@@ -244,7 +242,7 @@ public class App {
         String desEncrypted = des.encrypt(message);
         String desDecrypted = des.decrypt(desEncrypted);
         show("Encrypted", desEncrypted);
-        show("Decrypted", "\u001B[32m" + desDecrypted + "\u001B[0m");
+        show("Decrypted", desDecrypted);
 
         // ── AES ──────────────────────────────────────────────────────────────
         header("AES  (Advanced Encryption Standard)");
@@ -252,7 +250,7 @@ public class App {
         String aesEncrypted = aes.encrypt(message);
         String aesDecrypted = aes.decrypt(aesEncrypted);
         show("Encrypted", aesEncrypted);
-        show("Decrypted", "\u001B[32m" + aesDecrypted + "\u001B[0m");
+        show("Decrypted", aesDecrypted);
 
         // ── RSA ──────────────────────────────────────────────────────────────
         header("RSA  (Asymmetric Encryption, 2048-bit)");
@@ -260,7 +258,7 @@ public class App {
         String rsaEncrypted = rsa.encrypt(message);
         String rsaDecrypted = rsa.decrypt(rsaEncrypted);
         show("Encrypted", rsaEncrypted);
-        show("Decrypted", "\u001B[32m" + rsaDecrypted + "\u001B[0m");
+        show("Decrypted", rsaDecrypted);
 
         // ── Monoalphabetic ───────────────────────────────────────────────────
         header("Monoalphabetic Substitution Cipher");
@@ -270,7 +268,7 @@ public class App {
         String monoDecrypted = mono.decrypt(monoEncrypted);
         show("Key      ", monoKey);
         show("Encrypted", monoEncrypted);
-        show("Decrypted", "\u001B[32m" + monoDecrypted + "\u001B[0m");
+        show("Decrypted", monoDecrypted);
 
         // ── Playfair ─────────────────────────────────────────────────────────
         header("Playfair Cipher");
@@ -279,21 +277,21 @@ public class App {
         String pfDecrypted = playfair.decrypt(pfEncrypted);
         show("Keyword  ", "MONARCHY");
         show("Encrypted", pfEncrypted);
-        show("Decrypted", "\u001B[32m" + pfDecrypted + "\u001B[0m");
+        show("Decrypted", pfDecrypted);
 
         // ── SHA-1 ─────────────────────────────────────────────────────────────
         header("SHA-1  (one-way hash — no decryption)");
         SHA1Hash sha1 = new SHA1Hash();
         String sha1Hash = sha1.hash(message);
         show("Hash    ", sha1Hash);
-        show("Verified", "\u001B[32m" + sha1.verify(message, sha1Hash) + "\u001B[0m");
+        show("Verified", String.valueOf(sha1.verify(message, sha1Hash)));
 
         // ── MD5 ───────────────────────────────────────────────────────────────
         header("MD5  (one-way hash — no decryption)");
         MD5Hash md5 = new MD5Hash();
         String md5Hash = md5.hash(message);
         show("Hash    ", md5Hash);
-        show("Verified", "\u001B[32m" + md5.verify(message, md5Hash) + "\u001B[0m");
+        show("Verified", String.valueOf(md5.verify(message, md5Hash)));
 
         System.out.println();
     }
