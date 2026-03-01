@@ -1,98 +1,300 @@
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.IvParameterSpec;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.util.Base64;
+
 public class App {
 
-    static final String RESET  = "\u001B[0m";
-    static final String BOLD   = "\u001B[1m";
-    static final String CYAN   = "\u001B[36m";
-    static final String GREEN  = "\u001B[32m";
-    static final String YELLOW = "\u001B[33m";
+    // ─── DES ─────────────────────────────────────────────────────────────────
+
+    static class DESCipher {
+        private final SecretKey key;
+        private final IvParameterSpec iv;
+
+        DESCipher() throws Exception {
+            KeyGenerator kg = KeyGenerator.getInstance("DES");
+            kg.init(56);
+            key = kg.generateKey();
+            iv = new IvParameterSpec(new byte[8]);
+        }
+
+        String encrypt(String plaintext) throws Exception {
+            Cipher c = Cipher.getInstance("DES/CBC/PKCS5Padding");
+            c.init(Cipher.ENCRYPT_MODE, key, iv);
+            return Base64.getEncoder().encodeToString(c.doFinal(plaintext.getBytes("UTF-8")));
+        }
+
+        String decrypt(String ciphertext) throws Exception {
+            Cipher c = Cipher.getInstance("DES/CBC/PKCS5Padding");
+            c.init(Cipher.DECRYPT_MODE, key, iv);
+            return new String(c.doFinal(Base64.getDecoder().decode(ciphertext)), "UTF-8");
+        }
+    }
+
+    // ─── AES ─────────────────────────────────────────────────────────────────
+
+    static class AESCipher {
+        private final SecretKey key;
+        private final IvParameterSpec iv;
+
+        AESCipher() throws Exception {
+            KeyGenerator kg = KeyGenerator.getInstance("AES");
+            kg.init(128);
+            key = kg.generateKey();
+            iv = new IvParameterSpec(new byte[16]);
+        }
+
+        String encrypt(String plaintext) throws Exception {
+            Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            c.init(Cipher.ENCRYPT_MODE, key, iv);
+            return Base64.getEncoder().encodeToString(c.doFinal(plaintext.getBytes("UTF-8")));
+        }
+
+        String decrypt(String ciphertext) throws Exception {
+            Cipher c = Cipher.getInstance("AES/CBC/PKCS5Padding");
+            c.init(Cipher.DECRYPT_MODE, key, iv);
+            return new String(c.doFinal(Base64.getDecoder().decode(ciphertext)), "UTF-8");
+        }
+    }
+
+    // ─── RSA ─────────────────────────────────────────────────────────────────
+
+    static class RSACipher {
+        private final KeyPair keyPair;
+
+        RSACipher() throws Exception {
+            KeyPairGenerator kpg = KeyPairGenerator.getInstance("RSA");
+            kpg.initialize(2048);
+            keyPair = kpg.generateKeyPair();
+        }
+
+        String encrypt(String plaintext) throws Exception {
+            Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            c.init(Cipher.ENCRYPT_MODE, keyPair.getPublic());
+            return Base64.getEncoder().encodeToString(c.doFinal(plaintext.getBytes("UTF-8")));
+        }
+
+        String decrypt(String ciphertext) throws Exception {
+            Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
+            c.init(Cipher.DECRYPT_MODE, keyPair.getPrivate());
+            return new String(c.doFinal(Base64.getDecoder().decode(ciphertext)), "UTF-8");
+        }
+    }
+
+    // ─── Monoalphabetic Substitution Cipher ──────────────────────────────────
+
+    static class MonoalphabeticCipher {
+        private final char[] key;
+
+        MonoalphabeticCipher(String key) {
+            this.key = key.toLowerCase().toCharArray();
+        }
+
+        String encrypt(String plaintext) {
+            StringBuilder sb = new StringBuilder();
+            for (char c : plaintext.toCharArray()) {
+                if (Character.isLetter(c)) {
+                    boolean upper = Character.isUpperCase(c);
+                    char enc = key[Character.toLowerCase(c) - 'a'];
+                    sb.append(upper ? Character.toUpperCase(enc) : enc);
+                } else {
+                    sb.append(c);
+                }
+            }
+            return sb.toString();
+        }
+
+        String decrypt(String ciphertext) {
+            char[] reverseKey = new char[26];
+            for (int i = 0; i < 26; i++) reverseKey[key[i] - 'a'] = (char) ('a' + i);
+            StringBuilder sb = new StringBuilder();
+            for (char c : ciphertext.toCharArray()) {
+                if (Character.isLetter(c)) {
+                    boolean upper = Character.isUpperCase(c);
+                    char dec = reverseKey[Character.toLowerCase(c) - 'a'];
+                    sb.append(upper ? Character.toUpperCase(dec) : dec);
+                } else {
+                    sb.append(c);
+                }
+            }
+            return sb.toString();
+        }
+    }
+
+    // ─── Playfair Cipher ─────────────────────────────────────────────────────
+
+    static class PlayfairCipher {
+        private final char[][] grid = new char[5][5];
+        private final int[] row = new int[26], col = new int[26];
+
+        PlayfairCipher(String keyword) {
+            boolean[] used = new boolean[26];
+            int pos = 0;
+            String chars = keyword.toLowerCase().replaceAll("[^a-z]", "") + "abcdefghiklmnopqrstuvwxyz";
+            for (char c : chars.toCharArray()) {
+                if (c == 'j') c = 'i';
+                if (!used[c - 'a']) {
+                    used[c - 'a'] = true;
+                    grid[pos / 5][pos % 5] = c;
+                    row[c - 'a'] = pos / 5;
+                    col[c - 'a'] = pos % 5;
+                    pos++;
+                }
+            }
+        }
+
+        private String prepareText(String text) {
+            String cleaned = text.toLowerCase().replaceAll("[^a-z]", "").replace('j', 'i');
+            StringBuilder sb = new StringBuilder();
+            int i = 0;
+            while (i < cleaned.length()) {
+                sb.append(cleaned.charAt(i));
+                if (i + 1 < cleaned.length()) {
+                    if (cleaned.charAt(i) == cleaned.charAt(i + 1)) sb.append('x');
+                    else { sb.append(cleaned.charAt(i + 1)); i++; }
+                } else {
+                    sb.append('x');
+                }
+                i++;
+            }
+            return sb.toString();
+        }
+
+        private String processDigraphs(String text, int shift) {
+            StringBuilder result = new StringBuilder();
+            for (int i = 0; i < text.length(); i += 2) {
+                char a = text.charAt(i), b = text.charAt(i + 1);
+                int ra = row[a - 'a'], ca = col[a - 'a'];
+                int rb = row[b - 'a'], cb = col[b - 'a'];
+                if (ra == rb) {
+                    result.append(grid[ra][(ca + shift + 5) % 5]);
+                    result.append(grid[rb][(cb + shift + 5) % 5]);
+                } else if (ca == cb) {
+                    result.append(grid[(ra + shift + 5) % 5][ca]);
+                    result.append(grid[(rb + shift + 5) % 5][cb]);
+                } else {
+                    result.append(grid[ra][cb]);
+                    result.append(grid[rb][ca]);
+                }
+            }
+            return result.toString();
+        }
+
+        String encrypt(String plaintext) { return processDigraphs(prepareText(plaintext), 1); }
+        String decrypt(String ciphertext) {
+            return processDigraphs(ciphertext.toLowerCase().replaceAll("[^a-z]", "").replace('j', 'i'), -1);
+        }
+    }
+
+    // ─── SHA-1 ────────────────────────────────────────────────────────────────
+
+    static class SHA1Hash {
+        String hash(String input) throws Exception {
+            byte[] digest = MessageDigest.getInstance("SHA-1").digest(input.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        }
+        boolean verify(String input, String expected) throws Exception {
+            return hash(input).equalsIgnoreCase(expected);
+        }
+    }
+
+    // ─── MD5 ─────────────────────────────────────────────────────────────────
+
+    static class MD5Hash {
+        String hash(String input) throws Exception {
+            byte[] digest = MessageDigest.getInstance("MD5").digest(input.getBytes("UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            for (byte b : digest) sb.append(String.format("%02x", b));
+            return sb.toString();
+        }
+        boolean verify(String input, String expected) throws Exception {
+            return hash(input).equalsIgnoreCase(expected);
+        }
+    }
+
+    // ─── Helpers ──────────────────────────────────────────────────────────────
+
+    static void header(String title) {
+        System.out.println("\n\u001B[1m\u001B[36m══════════════════════════════════════\u001B[0m");
+        System.out.println("\u001B[1m  " + title + "\u001B[0m");
+        System.out.println("\u001B[1m\u001B[36m══════════════════════════════════════\u001B[0m");
+    }
+
+    static void show(String label, String value) {
+        System.out.println("  \u001B[36m" + label + ":\u001B[0m " + value);
+    }
+
+    // ─── Main ─────────────────────────────────────────────────────────────────
 
     public static void main(String[] args) throws Exception {
         String message = "Hello Encryption World";
-        printHeader("Encryption & Decryption Demo");
-        System.out.println(YELLOW + "Original message: " + RESET + message + "\n");
 
-        demoDES(message);
-        demoAES(message);
-        demoRSA(message);
-        demoMonoalphabetic(message);
-        demoPlayfair(message);
-        demoSHA1(message);
-        demoMD5(message);
-    }
+        header("Encryption & Decryption Demo");
+        show("Original message", message);
 
-    static void demoDES(String message) throws Exception {
-        printHeader("DES (Data Encryption Standard)");
+        // ── DES ──────────────────────────────────────────────────────────────
+        header("DES  (Data Encryption Standard)");
         DESCipher des = new DESCipher();
-        String encrypted = des.encrypt(message);
-        String decrypted = des.decrypt(encrypted);
-        printResult(encrypted, decrypted);
-    }
+        String desEncrypted = des.encrypt(message);
+        String desDecrypted = des.decrypt(desEncrypted);
+        show("Encrypted", desEncrypted);
+        show("Decrypted", "\u001B[32m" + desDecrypted + "\u001B[0m");
 
-    static void demoAES(String message) throws Exception {
-        printHeader("AES (Advanced Encryption Standard)");
+        // ── AES ──────────────────────────────────────────────────────────────
+        header("AES  (Advanced Encryption Standard)");
         AESCipher aes = new AESCipher();
-        String encrypted = aes.encrypt(message);
-        String decrypted = aes.decrypt(encrypted);
-        printResult(encrypted, decrypted);
-    }
+        String aesEncrypted = aes.encrypt(message);
+        String aesDecrypted = aes.decrypt(aesEncrypted);
+        show("Encrypted", aesEncrypted);
+        show("Decrypted", "\u001B[32m" + aesDecrypted + "\u001B[0m");
 
-    static void demoRSA(String message) throws Exception {
-        printHeader("RSA (Asymmetric Encryption)");
+        // ── RSA ──────────────────────────────────────────────────────────────
+        header("RSA  (Asymmetric Encryption, 2048-bit)");
         RSACipher rsa = new RSACipher();
-        String encrypted = rsa.encrypt(message);
-        String decrypted = rsa.decrypt(encrypted);
-        printResult(encrypted, decrypted);
-    }
+        String rsaEncrypted = rsa.encrypt(message);
+        String rsaDecrypted = rsa.decrypt(rsaEncrypted);
+        show("Encrypted", rsaEncrypted);
+        show("Decrypted", "\u001B[32m" + rsaDecrypted + "\u001B[0m");
 
-    static void demoMonoalphabetic(String message) throws Exception {
-        printHeader("Monoalphabetic Substitution Cipher");
-        String key = "zyxwvutsrqponmlkjihgfedcba"; // reverse alphabet as key
-        MonoalphabeticCipher mono = new MonoalphabeticCipher(key);
-        System.out.println("  Key: " + key);
-        String encrypted = mono.encrypt(message);
-        String decrypted = mono.decrypt(encrypted);
-        printResult(encrypted, decrypted);
-    }
+        // ── Monoalphabetic ───────────────────────────────────────────────────
+        header("Monoalphabetic Substitution Cipher");
+        String monoKey = "zyxwvutsrqponmlkjihgfedcba"; // reverse-alphabet key
+        MonoalphabeticCipher mono = new MonoalphabeticCipher(monoKey);
+        String monoEncrypted = mono.encrypt(message);
+        String monoDecrypted = mono.decrypt(monoEncrypted);
+        show("Key      ", monoKey);
+        show("Encrypted", monoEncrypted);
+        show("Decrypted", "\u001B[32m" + monoDecrypted + "\u001B[0m");
 
-    static void demoPlayfair(String message) throws Exception {
-        printHeader("Playfair Cipher");
-        String keyword = "MONARCHY";
-        PlayfairCipher playfair = new PlayfairCipher(keyword);
-        System.out.println("  Keyword: " + keyword);
-        String encrypted = playfair.encrypt(message);
-        String decrypted = playfair.decrypt(encrypted);
-        printResult(encrypted, decrypted);
-    }
+        // ── Playfair ─────────────────────────────────────────────────────────
+        header("Playfair Cipher");
+        PlayfairCipher playfair = new PlayfairCipher("MONARCHY");
+        String pfEncrypted = playfair.encrypt(message);
+        String pfDecrypted = playfair.decrypt(pfEncrypted);
+        show("Keyword  ", "MONARCHY");
+        show("Encrypted", pfEncrypted);
+        show("Decrypted", "\u001B[32m" + pfDecrypted + "\u001B[0m");
 
-    static void demoSHA1(String message) throws Exception {
-        printHeader("SHA-1 (Secure Hash Algorithm 1)");
+        // ── SHA-1 ─────────────────────────────────────────────────────────────
+        header("SHA-1  (one-way hash — no decryption)");
         SHA1Hash sha1 = new SHA1Hash();
-        String hash = sha1.hash(message);
-        boolean verified = sha1.verify(message, hash);
-        System.out.println("  " + CYAN + "Hash:     " + RESET + hash);
-        System.out.println("  " + CYAN + "Verified: " + RESET + GREEN + verified + RESET);
-        System.out.println("  Note: SHA-1 is a one-way hash — decryption is not possible.\n");
-    }
+        String sha1Hash = sha1.hash(message);
+        show("Hash    ", sha1Hash);
+        show("Verified", "\u001B[32m" + sha1.verify(message, sha1Hash) + "\u001B[0m");
 
-    static void demoMD5(String message) throws Exception {
-        printHeader("MD5 (Message Digest 5)");
+        // ── MD5 ───────────────────────────────────────────────────────────────
+        header("MD5  (one-way hash — no decryption)");
         MD5Hash md5 = new MD5Hash();
-        String hash = md5.hash(message);
-        boolean verified = md5.verify(message, hash);
-        System.out.println("  " + CYAN + "Hash:     " + RESET + hash);
-        System.out.println("  " + CYAN + "Verified: " + RESET + GREEN + verified + RESET);
-        System.out.println("  Note: MD5 is a one-way hash — decryption is not possible.\n");
-    }
+        String md5Hash = md5.hash(message);
+        show("Hash    ", md5Hash);
+        show("Verified", "\u001B[32m" + md5.verify(message, md5Hash) + "\u001B[0m");
 
-    static void printHeader(String title) {
-        System.out.println(BOLD + CYAN + "══════════════════════════════════════" + RESET);
-        System.out.println(BOLD + "  " + title + RESET);
-        System.out.println(BOLD + CYAN + "══════════════════════════════════════" + RESET);
-    }
-
-    static void printResult(String encrypted, String decrypted) {
-        System.out.println("  " + CYAN + "Encrypted: " + RESET + encrypted);
-        System.out.println("  " + CYAN + "Decrypted: " + RESET + GREEN + decrypted + RESET);
         System.out.println();
     }
 }
